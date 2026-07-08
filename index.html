@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>The Ledger — Personal Finance</title>
+
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1E2A32">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="The Ledger">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  --paper: #EDEEE6; --paper-2: #E3E4D9; --ink: #1E2A32; --brass: #B8863B; --teal: #2F6F62; --red: #A23B3B;
+  background: var(--paper); color: var(--ink); font-family: 'Inter', sans-serif;
+}
+#root { max-width: 1000px; margin: 0 auto; padding: 1.5rem; }
+.ledger-loading { display: flex; align-items: center; justify-content: center; min-height: 300px; font-family: 'Fraunces', serif; font-size: 1.2rem; }
+
+.ledger-header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid var(--ink); padding-bottom: 1rem; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem; }
+.ledger-eyebrow { font-family: 'IBM Plex Mono', monospace; font-size: 0.7rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--brass); margin: 0 0 0.2rem 0; }
+.ledger-header h1 { font-family: 'Fraunces', serif; font-size: 2.2rem; font-weight: 600; margin: 0; }
+.ledger-header-figure { text-align: right; }
+.ledger-header-figure-label { display: block; font-family: 'IBM Plex Mono', monospace; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink); opacity: 0.6; }
+.ledger-header-figure-value { font-family: 'IBM Plex Mono', monospace; font-size: 1.6rem; font-weight: 600; color: var(--teal); }
+
+.ledger-nav { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1.25rem; }
+.ledger-nav-btn { display: flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.85rem; border-radius: 999px; border: 1px solid var(--ink); background: transparent; color: var(--ink); font-family: 'Inter', sans-serif; font-size: 0.85rem; cursor: pointer; transition: all 0.15s ease; }
+.ledger-nav-btn:hover { background: rgba(30,42,50,0.08); }
+.ledger-nav-btn.active { background: var(--ink); color: var(--paper); }
+
+.ledger-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
+.ledger-card { background: var(--paper-2); border: 1px solid rgba(30,42,50,0.15); border-radius: 10px; padding: 1.1rem 1.2rem; margin-bottom: 1rem; }
+.ledger-card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem; flex-wrap: wrap; gap: 0.5rem; }
+.ledger-card h3 { font-family: 'Fraunces', serif; font-size: 1.05rem; font-weight: 600; margin: 0; }
+
+.ledger-bignum { font-family: 'IBM Plex Mono', monospace; font-size: 1.8rem; font-weight: 600; color: var(--ink); }
+.ledger-bignum-lg { font-size: 2.4rem; color: var(--teal); }
+.ledger-bignum span { font-family: 'Inter', sans-serif; font-size: 0.85rem; font-weight: 400; margin-left: 0.35rem; opacity: 0.65; }
+.ledger-subline { font-size: 0.85rem; opacity: 0.75; margin: 0.3rem 0 0 0; }
+
+.ledger-formgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.75rem; }
+.ledger-field { display: flex; flex-direction: column; gap: 0.25rem; }
+.ledger-field-label { font-family: 'IBM Plex Mono', monospace; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.7; }
+.ledger-hint { font-size: 0.72rem; opacity: 0.55; }
+
+.ledger-numwrap { display: flex; align-items: center; background: var(--paper); border: 1px solid rgba(30,42,50,0.3); border-radius: 6px; padding: 0.3rem 0.5rem; }
+.ledger-prefix { font-family: 'IBM Plex Mono', monospace; opacity: 0.6; margin-right: 0.2rem; }
+.ledger-input { border: none; background: transparent; font-family: 'IBM Plex Mono', monospace; font-size: 0.9rem; width: 100%; color: var(--ink); outline: none; }
+.ledger-input-text { font-family: 'Inter', sans-serif; border: 1px solid rgba(30,42,50,0.3); border-radius: 6px; padding: 0.35rem 0.5rem; background: var(--paper); }
+.ledger-select { border: 1px solid rgba(30,42,50,0.3); border-radius: 6px; padding: 0.35rem 0.5rem; background: var(--paper); font-family: 'Inter', sans-serif; font-size: 0.85rem; color: var(--ink); }
+
+.ledger-readout { display: flex; justify-content: space-between; align-items: center; padding: 0.4rem 0; border-bottom: 1px dashed rgba(30,42,50,0.2); font-size: 0.88rem; }
+.ledger-readout span { opacity: 0.7; }
+.ledger-readout b { font-family: 'IBM Plex Mono', monospace; }
+.ledger-readout-total { border-top: 2px solid var(--ink); border-bottom: none; margin-top: 0.4rem; padding-top: 0.5rem; font-weight: 600; }
+
+.ledger-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.ledger-table th { text-align: left; font-family: 'IBM Plex Mono', monospace; font-size: 0.7rem; text-transform: uppercase; opacity: 0.6; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--ink); }
+.ledger-table td { padding: 0.35rem 0.5rem; border-bottom: 1px dashed rgba(30,42,50,0.15); vertical-align: middle; }
+.ledger-table-total td { border-top: 2px solid var(--ink); border-bottom: none; font-weight: 600; }
+.ledger-mono { font-family: 'IBM Plex Mono', monospace; }
+
+.ledger-linkbtn { display: inline-flex; align-items: center; gap: 0.3rem; background: none; border: 1px solid var(--ink); border-radius: 999px; padding: 0.3rem 0.7rem; font-size: 0.78rem; cursor: pointer; color: var(--ink); }
+.ledger-linkbtn:hover { background: rgba(30,42,50,0.08); }
+.ledger-iconbtn { background: none; border: none; color: var(--red); cursor: pointer; padding: 0.2rem; font-size: 0.95rem; }
+.ledger-inline-add { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+
+.ledger-stamp { display: inline-block; font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; border: 2px dashed; border-radius: 999px; padding: 0.15rem 0.6rem; transform: rotate(-3deg); }
+.ledger-stamp-teal { color: var(--teal); border-color: var(--teal); }
+.ledger-stamp-red { color: var(--red); border-color: var(--red); }
+.ledger-stamp-brass { color: var(--brass); border-color: var(--brass); }
+
+.ledger-progress { width: 100%; height: 10px; background: rgba(30,42,50,0.1); border-radius: 999px; overflow: hidden; margin-top: 0.6rem; }
+.ledger-progress-bar { height: 100%; background: var(--teal); border-radius: 999px; transition: width 0.3s ease; }
+
+.ledger-footnote { text-align: center; font-size: 0.72rem; opacity: 0.5; margin-top: 2rem; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react,env">
+const { useState, useEffect, useCallback } = React;
+
+/* ---------------------------------------------------------------------- */
+/* Finance math helpers                                                    */
+/* ---------------------------------------------------------------------- */
+
+function fv(rate, nper, pmt, pv, type = 0) {
+  if (nper <= 0) return -pv;
+  if (rate === 0) return -(pv + pmt * nper);
+  const pow = Math.pow(1 + rate, nper);
+  return -(pv * pow + pmt * (1 + rate * type) * (pow - 1) / rate);
+}
+function pmtFn(rate, nper, pv, fvTarget = 0, type = 0) {
+  if (nper === 0) return NaN;
+  if (rate === 0) return -(pv + fvTarget) / nper;
+  const pow = Math.pow(1 + rate, nper);
+  return -(rate * (fvTarget + pv * pow)) / ((1 + rate * type) * (pow - 1));
+}
+function nperFn(rate, pmt, pv, fvTarget = 0) {
+  if (rate === 0) return -(pv + fvTarget) / pmt;
+  const num = pmt - fvTarget * rate;
+  const den = pmt + pv * rate;
+  const ratio = num / den;
+  if (ratio <= 0) return NaN;
+  return Math.log(ratio) / Math.log(1 + rate);
+}
+function rateFn(nper, pmt, pv, fvTarget = 0, guess = 0.002) {
+  const f = (r) => {
+    if (r === 0) return pv + pmt * nper + fvTarget;
+    const pow = Math.pow(1 + r, nper);
+    return pv * pow + pmt * ((pow - 1) / r) + fvTarget;
+  };
+  let r = guess;
+  for (let i = 0; i < 100; i++) {
+    const y = f(r);
+    const yPrime = (f(r + 1e-6) - y) / 1e-6;
+    if (Math.abs(yPrime) < 1e-12) break;
+    const rNew = r - y / yPrime;
+    if (!isFinite(rNew)) break;
+    if (Math.abs(rNew - r) < 1e-10) { r = rNew; break; }
+    r = rNew;
+  }
+  return r;
+}
+
+const money = (v) => (v === null || v === undefined || isNaN(v)) ? "$0" : "$" + Math.round(v).toLocaleString("en-AU");
+const pct = (v, d = 1) => (v === null || v === undefined || isNaN(v)) ? "0%" : (v * 100).toFixed(d) + "%";
+
+/* ---------------------------------------------------------------------- */
+/* Defaults                                                                */
+/* ---------------------------------------------------------------------- */
+
+const todayStr = () => new Date().toISOString().slice(0, 10);
+const yearsAhead = (n) => { const d = new Date(); d.setFullYear(d.getFullYear() + n); return d.toISOString().slice(0, 10); };
+
+const DEFAULT_STATE = {
+  pay: { grossWeekly: 1730, sgRate: 0.12, sacType: "dollar", sacPct: 0, sacDollar: 0, hasCover: true },
+  tax: {
+    t1: 18200, t2: 45000, r2: 0.15, t3: 135000, r3: 0.30, t4: 190000, r4: 0.37, r5: 0.45,
+    medRate: 0.02, medLow: 28011, medUp: 35014,
+    litoMax: 700, litoT1: 37500, litoR1: 0.05, litoT2: 45000, litoR2: 0.015,
+    concCap: 32500, mlsT1: 105000, mlsR1: 0.01, mlsT2: 123000, mlsR2: 0.0125, mlsT3: 164000, mlsR3: 0.015,
+  },
+  budget: [
+    { id: "b1", name: "Rent / Mortgage", amount: 0, freq: "Monthly" },
+    { id: "b2", name: "Utilities", amount: 0, freq: "Monthly" },
+    { id: "b3", name: "Groceries", amount: 0, freq: "Weekly" },
+    { id: "b4", name: "Transport", amount: 0, freq: "Monthly" },
+    { id: "b5", name: "Insurance", amount: 0, freq: "Yearly" },
+    { id: "b6", name: "Phone & Internet", amount: 0, freq: "Monthly" },
+    { id: "b7", name: "Subscriptions", amount: 0, freq: "Monthly" },
+    { id: "b8", name: "Entertainment & Dining Out", amount: 0, freq: "Monthly" },
+    { id: "b9", name: "Personal Care & Health", amount: 0, freq: "Monthly" },
+    { id: "b10", name: "Debt Repayments", amount: 0, freq: "Monthly" },
+    { id: "b11", name: "Savings & Investing", amount: 0, freq: "Monthly" },
+    { id: "b12", name: "Miscellaneous", amount: 0, freq: "Monthly" },
+  ],
+  investment: { current: 10000, weekly: 50, rate: 7, startDate: todayStr(), endDate: yearsAhead(8), target: 50000 },
+  superAcct: { current: 30000, weekly: 100, rate: 7, startDate: todayStr(), endDate: yearsAhead(8), target: 80000 },
+  netWorth: { cash: 5000, property: 0, vehicles: 0, otherAssets: 0, mortgage: 0, carLoan: 0, ccDebt: 0, personalLoan: 0, otherLiab: 0, history: [] },
+  debts: [ { id: "d1", name: "Credit Card", balance: 5000, rate: 0.20, minPayment: 150 } ],
+  debtStrategy: "avalanche",
+  extraPayment: 0,
+  emergencyFund: { monthsTarget: 3, currentBalance: 0, monthlyContribution: 0 },
+};
+
+const FREQ_TO_WEEKLY = { Weekly: 1, Monthly: 12 / 52, Quarterly: 4 / 52, Yearly: 1 / 52 };
+const FREQ_TO_MONTHLY = { Weekly: 52 / 12, Monthly: 1, Quarterly: 4 / 12, Yearly: 1 / 12 };
+
+/* ---------------------------------------------------------------------- */
+/* Storage (plain localStorage - works fully offline once page is loaded)  */
+/* ---------------------------------------------------------------------- */
+
+const STORAGE_KEY = "ledger-finance-app-v1";
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return { ...DEFAULT_STATE, ...JSON.parse(raw) };
+  } catch (e) { console.error("Could not load saved data:", e); }
+  return DEFAULT_STATE;
+}
+function saveState(state) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  catch (e) { console.error("Could not save:", e); }
+}
+
+/* ---------------------------------------------------------------------- */
+/* Small UI primitives                                                     */
+/* ---------------------------------------------------------------------- */
+
+function Field({ label, hint, children }) {
+  return (
+    <label className="ledger-field">
+      <span className="ledger-field-label">{label}</span>
+      {children}
+      {hint && <span className="ledger-hint">{hint}</span>}
+    </label>
+  );
+}
+function NumInput({ value, onChange, prefix, step = "any", min }) {
+  return (
+    <div className="ledger-numwrap">
+      {prefix && <span className="ledger-prefix">{prefix}</span>}
+      <input type="number" className="ledger-input" value={value} step={step} min={min}
+        onChange={(e) => onChange(e.target.value === "" ? 0 : parseFloat(e.target.value))} />
+    </div>
+  );
+}
+function Select({ value, onChange, options }) {
+  return (
+    <select className="ledger-select" value={value} onChange={(e) => onChange(e.target.value)}>
+      {options.map((o) => <option key={o} value={o}>{o}</option>)}
+    </select>
+  );
+}
+function Stamp({ children, tone = "brass" }) {
+  return <span className={`ledger-stamp ledger-stamp-${tone}`}>{children}</span>;
+}
+function Card({ title, children, right }) {
+  return (
+    <div className="ledger-card">
+      <div className="ledger-card-head"><h3>{title}</h3>{right}</div>
+      {children}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------------- */
+/* Custom lightweight SVG charts (no external chart library required)      */
+/* ---------------------------------------------------------------------- */
+
+function SimpleLineChart({ data, xKey, series, height = 300 }) {
+  const width = 640;
+  const padL = 60, padR = 20, padT = 20, padB = 40;
+  const innerW = width - padL - padR, innerH = height - padT - padB;
+  const allVals = data.flatMap((d) => series.map((s) => d[s.key]).filter((v) => v !== null && v !== undefined));
+  const maxV = Math.max(1, ...allVals);
+  const minV = Math.min(0, ...allVals);
+  const xFor = (i) => padL + (data.length <= 1 ? 0 : (i / (data.length - 1)) * innerW);
+  const yFor = (v) => padT + innerH - ((v - minV) / (maxV - minV || 1)) * innerH;
+
+  const linePath = (key) => data
+    .map((d, i) => (d[key] === null || d[key] === undefined) ? null : `${i === 0 ? "M" : "L"}${xFor(i)},${yFor(d[key])}`)
+    .filter(Boolean).join(" ");
+
+  const yTicks = 4;
+  const tickVals = Array.from({ length: yTicks + 1 }, (_, i) => minV + (maxV - minV) * (i / yTicks));
+
+  return (
+    <svg viewBox={`0 0 ${width} ${height}`} style={{ width: "100%", height: "auto" }}>
+      {tickVals.map((t, i) => (
+        <g key={i}>
+          <line x1={padL} y1={yFor(t)} x2={width - padR} y2={yFor(t)} stroke="#D8D3C4" strokeWidth="1" />
+          <text x={padL - 8} y={yFor(t) + 4} fontSize="10" fill="#1E2A32" textAnchor="end" fontFamily="IBM Plex Mono, monospace">
+            {"$" + Math.round(t / 1000) + "k"}
+          </text>
+        </g>
+      ))}
+      {data.map((d, i) => (
+        (i % Math.ceil(data.length / 8 || 1) === 0) && (
+          <text key={i} x={xFor(i)} y={height - padB + 16} fontSize="10" fill="#1E2A32" textAnchor="middle" fontFamily="IBM Plex Mono, monospace">
+            {d[xKey]}
+          </text>
+        )
+      ))}
+      {series.map((s, i) => (
+        <path key={i} d={linePath(s.key)} fill="none" stroke={s.color} strokeWidth={s.dashed ? 2 : 3}
+          strokeDasharray={s.dashed ? "6 4" : undefined} />
+      ))}
+      <g transform={`translate(${padL}, 6)`}>
+        {series.map((s, i) => (
+          <g key={i} transform={`translate(${i * 130}, 0)`}>
+            <rect width="10" height="10" fill={s.color} />
+            <text x="14" y="9" fontSize="10" fill="#1E2A32" fontFamily="Inter, sans-serif">{s.label}</text>
+          </g>
+        ))}
+      </g>
+    </svg>
+  );
+}
+
+function SimplePieChart({ data, colors, height = 320 }) {
+  const total = data.reduce((s, d) => s + d.value, 0) || 1;
+  const cx = 160, cy = 160, r = 120;
+  let angle = -90;
+  const slices = data.map((d, i) => {
+    const frac = d.value / total;
+    const startAngle = angle;
+    const endAngle = angle + frac * 360;
+    angle = endAngle;
+    const toXY = (a) => [cx + r * Math.cos((a * Math.PI) / 180), cy + r * Math.sin((a * Math.PI) / 180)];
+    const [x1, y1] = toXY(startAngle);
+    const [x2, y2] = toXY(endAngle);
+    const largeArc = frac > 0.5 ? 1 : 0;
+    const path = `M${cx},${cy} L${x1},${y1} A${r},${r} 0 ${largeArc} 1 ${x2},${y2} Z`;
+    return { path, color: colors[i % colors.length], name: d.name, pct: frac };
+  });
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: "1.5rem", alignItems: "center" }}>
+      <svg viewBox="0 0 320 320" style={{ width: 260, height: 260, flexShrink: 0 }}>
+        {slices.map((s, i) => <path key={i} d={s.path} fill={s.color} stroke="#EDEEE6" strokeWidth="2" />)}
+      </svg>
+      <div style={{ fontSize: "0.82rem" }}>
+        {slices.map((s, i) => (
+          <div key={i} style={{ display: "flex", alignItems: "center", gap: "0.4rem", marginBottom: "0.3rem" }}>
+            <span style={{ width: 10, height: 10, background: s.color, display: "inline-block", borderRadius: 2 }}></span>
+            <span>{s.name} — {(s.pct * 100).toFixed(0)}%</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------------- */
+/* Tax calculation                                                         */
+/* ---------------------------------------------------------------------- */
+
+function computeTax(pay, tax) {
+  const grossAnnual = pay.grossWeekly * 52;
+  const sgWeekly = pay.grossWeekly * pay.sgRate;
+  const sacWeekly = pay.sacType === "percentage" ? pay.grossWeekly * pay.sacPct : pay.sacDollar;
+  const totalConcAnnual = (sgWeekly + sacWeekly) * 52;
+  const taxable = grossAnnual - sacWeekly * 52;
+
+  let incomeTax = 0;
+  if (taxable <= tax.t1) incomeTax = 0;
+  else if (taxable <= tax.t2) incomeTax = (taxable - tax.t1) * tax.r2;
+  else if (taxable <= tax.t3) incomeTax = (tax.t2 - tax.t1) * tax.r2 + (taxable - tax.t2) * tax.r3;
+  else if (taxable <= tax.t4) incomeTax = (tax.t2 - tax.t1) * tax.r2 + (tax.t3 - tax.t2) * tax.r3 + (taxable - tax.t3) * tax.r4;
+  else incomeTax = (tax.t2 - tax.t1) * tax.r2 + (tax.t3 - tax.t2) * tax.r3 + (tax.t4 - tax.t3) * tax.r4 + (taxable - tax.t4) * tax.r5;
+
+  let lito = 0;
+  if (taxable <= tax.litoT1) lito = tax.litoMax;
+  else if (taxable <= tax.litoT2) lito = tax.litoMax - tax.litoR1 * (taxable - tax.litoT1);
+  else if (taxable <= tax.litoT2 + (tax.litoMax - tax.litoR1 * (tax.litoT2 - tax.litoT1)) / tax.litoR2)
+    lito = tax.litoMax - tax.litoR1 * (tax.litoT2 - tax.litoT1) - tax.litoR2 * (taxable - tax.litoT2);
+  else lito = 0;
+  lito = Math.max(0, lito);
+
+  const shadeRate = (tax.medRate * tax.medUp) / (tax.medUp - tax.medLow);
+  let medicare = 0;
+  if (taxable <= tax.medLow) medicare = 0;
+  else if (taxable <= tax.medUp) medicare = (taxable - tax.medLow) * shadeRate;
+  else medicare = taxable * tax.medRate;
+
+  let mls = 0;
+  if (!pay.hasCover) {
+    if (taxable <= tax.mlsT1) mls = 0;
+    else if (taxable <= tax.mlsT2) mls = taxable * tax.mlsR1;
+    else if (taxable <= tax.mlsT3) mls = taxable * tax.mlsR2;
+    else mls = taxable * tax.mlsR3;
+  }
+
+  const totalTax = Math.max(0, incomeTax - lito) + medicare + mls;
+  const annualTakeHome = taxable - totalTax;
+  return {
+    grossAnnual, sgWeekly, sacWeekly, totalConcAnnual, taxable, incomeTax, lito, medicare, mls, totalTax, annualTakeHome,
+    weeklyTakeHome: annualTakeHome / 52, fortnightlyTakeHome: annualTakeHome / 26, monthlyTakeHome: annualTakeHome / 12,
+    capUsedPct: totalConcAnnual / tax.concCap,
+  };
+}
+
+/* ---------------------------------------------------------------------- */
+/* Growth projection                                                       */
+/* ---------------------------------------------------------------------- */
+
+function computeGrowth(g) {
+  const start = new Date(g.startDate);
+  const end = new Date(g.endDate);
+  const years = Math.max(0, (end - start) / (1000 * 60 * 60 * 24 * 365.25));
+  const rate = g.rate / 100;
+  const reqWeeklyRate = rateFn(52 * years, -g.weekly, -g.current, g.target, 0.002);
+  const reqAnnualRate = isFinite(reqWeeklyRate) ? Math.pow(1 + reqWeeklyRate, 52) - 1 : NaN;
+  const reqWeeklyContribution = -pmtFn(rate / 52, 52 * years, -g.current, g.target);
+
+  const yearsInt = Math.round(years);
+  const rows = [];
+  for (let i = 0; i <= yearsInt; i++) {
+    const d = new Date(start);
+    d.setFullYear(d.getFullYear() + i);
+    const balance = fv(rate / 52, 52 * i, -g.weekly, -g.current, 0);
+    const targetPath = isFinite(reqWeeklyRate) ? fv(reqWeeklyRate, 52 * i, -g.weekly, -g.current, 0) : null;
+    rows.push({ year: d.getFullYear(), Balance: Math.round(balance), Target: targetPath !== null ? Math.round(targetPath) : null });
+  }
+  const finalValue = fv(rate / 52, 52 * years, -g.weekly, -g.current, 0);
+  const onTrack = finalValue >= g.target;
+  return { years, rows, finalValue, onTrack, reqAnnualRate, reqWeeklyContribution };
+}
+
+/* ---------------------------------------------------------------------- */
+/* Main App                                                                */
+/* ---------------------------------------------------------------------- */
+
+const TABS = [
+  { id: "summary", label: "Summary", icon: "🏠" },
+  { id: "pay", label: "Pay & Tax", icon: "💵" },
+  { id: "budget", label: "Budget", icon: "🧾" },
+  { id: "investment", label: "Investing", icon: "📈" },
+  { id: "super", label: "Super", icon: "🐖" },
+  { id: "networth", label: "Net Worth", icon: "🏛" },
+  { id: "debt", label: "Debt Payoff", icon: "💳" },
+  { id: "emergency", label: "Emergency Fund", icon: "🛟" },
+];
+
+function FinanceApp() {
+  const [state, setState] = useState(() => loadState());
+  const [tab, setTab] = useState("summary");
+  const [showTaxSettings, setShowTaxSettings] = useState(false);
+
+  useEffect(() => { saveState(state); }, [state]);
+
+  const update = useCallback((path, value) => {
+    setState((prev) => {
+      const next = JSON.parse(JSON.stringify(prev));
+      let obj = next;
+      for (let i = 0; i < path.length - 1; i++) obj = obj[path[i]];
+      obj[path[path.length - 1]] = value;
+      return next;
+    });
+  }, []);
+
+  const taxCalc = computeTax(state.pay, state.tax);
+  const invGrowth = computeGrowth(state.investment);
+  const superGrowth = computeGrowth(state.superAcct);
+
+  const budgetRows = state.budget.map((b) => ({
+    ...b, weekly: b.amount * (FREQ_TO_WEEKLY[b.freq] || 0), monthly: b.amount * (FREQ_TO_MONTHLY[b.freq] || 0),
+  }));
+  const totalWeeklyExpenses = budgetRows.reduce((s, b) => s + b.weekly, 0);
+  const totalMonthlyExpenses = budgetRows.reduce((s, b) => s + b.monthly, 0);
+  const monthlySurplus = taxCalc.monthlyTakeHome - totalMonthlyExpenses;
+
+  const totalAssets = state.netWorth.cash + state.investment.current + state.superAcct.current +
+    state.netWorth.property + state.netWorth.vehicles + state.netWorth.otherAssets;
+  const totalLiabilities = state.netWorth.mortgage + state.netWorth.carLoan + state.netWorth.ccDebt +
+    state.netWorth.personalLoan + state.netWorth.otherLiab;
+  const netWorthValue = totalAssets - totalLiabilities;
+
+  const totalDebt = state.debts.reduce((s, d) => s + d.balance, 0);
+  const totalMinPayment = state.debts.reduce((s, d) => s + d.minPayment, 0);
+  const weightedRate = totalDebt > 0 ? state.debts.reduce((s, d) => s + d.balance * d.rate, 0) / totalDebt : 0;
+  const totalMonthlyDebtPayment = totalMinPayment + state.extraPayment;
+  const debtMonths = (totalDebt > 0 && totalMonthlyDebtPayment > totalDebt * weightedRate / 12)
+    ? Math.ceil(nperFn(weightedRate / 12, -totalMonthlyDebtPayment, totalDebt, 0)) : null;
+  const priorityOrder = [...state.debts].filter((d) => d.balance > 0)
+    .sort((a, b) => state.debtStrategy === "avalanche" ? b.rate - a.rate : a.balance - b.balance);
+
+  const efTarget = totalMonthlyExpenses * state.emergencyFund.monthsTarget;
+  const efRemaining = Math.max(0, efTarget - state.emergencyFund.currentBalance);
+  const efProgress = efTarget > 0 ? Math.min(1, state.emergencyFund.currentBalance / efTarget) : 0;
+  const efMonthsToGoal = state.emergencyFund.monthlyContribution > 0 ? Math.ceil(efRemaining / state.emergencyFund.monthlyContribution) : null;
+
+  return (
+    <div>
+      <header className="ledger-header">
+        <div><p className="ledger-eyebrow">Personal Finance</p><h1>The Ledger</h1></div>
+        <div className="ledger-header-figure">
+          <span className="ledger-header-figure-label">Net Worth</span>
+          <span className="ledger-header-figure-value">{money(netWorthValue)}</span>
+        </div>
+      </header>
+
+      <nav className="ledger-nav">
+        {TABS.map((t) => (
+          <button key={t.id} className={`ledger-nav-btn ${tab === t.id ? "active" : ""}`} onClick={() => setTab(t.id)}>
+            <span>{t.icon}</span><span>{t.label}</span>
+          </button>
+        ))}
+      </nav>
+
+      <main>
+        {tab === "summary" && <SummaryTab taxCalc={taxCalc} invGrowth={invGrowth} superGrowth={superGrowth}
+          totalMonthlyExpenses={totalMonthlyExpenses} monthlySurplus={monthlySurplus} />}
+        {tab === "pay" && <PayTab state={state} update={update} taxCalc={taxCalc}
+          showTaxSettings={showTaxSettings} setShowTaxSettings={setShowTaxSettings} />}
+        {tab === "budget" && <BudgetTab state={state} update={update} budgetRows={budgetRows}
+          totalWeeklyExpenses={totalWeeklyExpenses} totalMonthlyExpenses={totalMonthlyExpenses}
+          taxCalc={taxCalc} monthlySurplus={monthlySurplus} />}
+        {tab === "investment" && <GrowthTab title="Investment" g={state.investment} growth={invGrowth}
+          update={(field, val) => update(["investment", field], val)} color="#2F6F62" />}
+        {tab === "super" && <GrowthTab title="Superannuation" g={state.superAcct} growth={superGrowth}
+          update={(field, val) => update(["superAcct", field], val)} color="#B8863B" />}
+        {tab === "networth" && <NetWorthTab state={state} update={update} totalAssets={totalAssets}
+          totalLiabilities={totalLiabilities} netWorthValue={netWorthValue} />}
+        {tab === "debt" && <DebtTab state={state} update={update} totalDebt={totalDebt}
+          totalMinPayment={totalMinPayment} weightedRate={weightedRate} debtMonths={debtMonths} priorityOrder={priorityOrder} />}
+        {tab === "emergency" && <EmergencyTab state={state} update={update} totalMonthlyExpenses={totalMonthlyExpenses}
+          efTarget={efTarget} efRemaining={efRemaining} efProgress={efProgress} efMonthsToGoal={efMonthsToGoal} />}
+      </main>
+
+      <p className="ledger-footnote">Your data is saved in this browser only (not synced anywhere). Bookmark this file and reopen it directly to keep your figures.</p>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------------- */
+/* Summary                                                                 */
+/* ---------------------------------------------------------------------- */
+
+function SummaryTab({ taxCalc, invGrowth, superGrowth, totalMonthlyExpenses, monthlySurplus }) {
+  return (
+    <div className="ledger-grid">
+      <Card title="Take-Home Pay">
+        <div className="ledger-bignum">{money(taxCalc.weeklyTakeHome)}<span>/week</span></div>
+        <p className="ledger-subline">{money(taxCalc.monthlyTakeHome)} per month</p>
+      </Card>
+      <Card title="Budget">
+        <div className="ledger-bignum">{money(monthlySurplus)}<span>/month</span></div>
+        <p className="ledger-subline">
+          {monthlySurplus >= 0 ? <Stamp tone="teal">On track</Stamp> : <Stamp tone="red">Over budget</Stamp>} against {money(totalMonthlyExpenses)} expenses
+        </p>
+      </Card>
+      <Card title="Concessional Super Cap">
+        <div className="ledger-bignum">{pct(taxCalc.capUsedPct)}</div>
+        <p className="ledger-subline">{money(taxCalc.totalConcAnnual)} of your cap used</p>
+      </Card>
+      <Card title="Investment Growth">
+        <div className="ledger-bignum">{money(invGrowth.finalValue)}</div>
+        <p className="ledger-subline">{invGrowth.onTrack ? <Stamp tone="teal">On track</Stamp> : <Stamp tone="red">Behind target</Stamp>}</p>
+      </Card>
+      <Card title="Superannuation">
+        <div className="ledger-bignum">{money(superGrowth.finalValue)}</div>
+        <p className="ledger-subline">{superGrowth.onTrack ? <Stamp tone="teal">On track</Stamp> : <Stamp tone="red">Behind target</Stamp>}</p>
+      </Card>
+      <Card title="Fortnightly Pay"><div className="ledger-bignum">{money(taxCalc.fortnightlyTakeHome)}</div></Card>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------------- */
+/* Pay & Tax                                                               */
+/* ---------------------------------------------------------------------- */
+
+function PayTab({ state, update, taxCalc, showTaxSettings, setShowTaxSettings }) {
+  const p = state.pay;
+  return (
+    <div>
+      <Card title="Income">
+        <div className="ledger-formgrid">
+          <Field label="Gross weekly salary"><NumInput value={p.grossWeekly} onChange={(v) => update(["pay", "grossWeekly"], v)} prefix="$" /></Field>
+          <Field label="Super Guarantee rate" hint="Employer pays this on top of salary">
+            <NumInput value={p.sgRate * 100} onChange={(v) => update(["pay", "sgRate"], v / 100)} step="0.1" />
+          </Field>
+          <Field label="Salary sacrifice type">
+            <Select value={p.sacType} onChange={(v) => update(["pay", "sacType"], v)} options={["dollar", "percentage"]} />
+          </Field>
+          {p.sacType === "percentage" ? (
+            <Field label="Salary sacrifice (%)"><NumInput value={p.sacPct * 100} onChange={(v) => update(["pay", "sacPct"], v / 100)} step="0.1" /></Field>
+          ) : (
+            <Field label="Salary sacrifice ($/week)"><NumInput value={p.sacDollar} onChange={(v) => update(["pay", "sacDollar"], v)} prefix="$" /></Field>
+          )}
+          <Field label="Private hospital cover?">
+            <Select value={p.hasCover ? "Yes" : "No"} onChange={(v) => update(["pay", "hasCover"], v === "Yes")} options={["Yes", "No"]} />
+          </Field>
+        </div>
+      </Card>
+
+      <Card title="Super Contribution Cap">
+        <div className="ledger-formgrid">
+          <div className="ledger-readout"><span>Total concessional (annual)</span><b>{money(taxCalc.totalConcAnnual)}</b></div>
+          <div className="ledger-readout"><span>Cap</span><b>{money(state.tax.concCap)}</b></div>
+          <div className="ledger-readout"><span>Used</span><b>{pct(taxCalc.capUsedPct)}</b></div>
+        </div>
+      </Card>
+
+      <Card title="Tax Breakdown">
+        <div className="ledger-formgrid">
+          <div className="ledger-readout"><span>Taxable income</span><b>{money(taxCalc.taxable)}</b></div>
+          <div className="ledger-readout"><span>Income tax</span><b>{money(taxCalc.incomeTax)}</b></div>
+          <div className="ledger-readout"><span>LITO offset</span><b>{money(taxCalc.lito)}</b></div>
+          <div className="ledger-readout"><span>Medicare Levy</span><b>{money(taxCalc.medicare)}</b></div>
+          <div className="ledger-readout"><span>Medicare Levy Surcharge</span><b>{money(taxCalc.mls)}</b></div>
+          <div className="ledger-readout"><span>Total tax & levies</span><b>{money(taxCalc.totalTax)}</b></div>
+        </div>
+      </Card>
+
+      <Card title="Take-Home Pay">
+        <div className="ledger-bignum ledger-bignum-lg">{money(taxCalc.annualTakeHome)}<span>/year</span></div>
+        <div className="ledger-formgrid" style={{ marginTop: "0.75rem" }}>
+          <div className="ledger-readout"><span>Weekly</span><b>{money(taxCalc.weeklyTakeHome)}</b></div>
+          <div className="ledger-readout"><span>Fortnightly</span><b>{money(taxCalc.fortnightlyTakeHome)}</b></div>
+          <div className="ledger-readout"><span>Monthly</span><b>{money(taxCalc.monthlyTakeHome)}</b></div>
+        </div>
+      </Card>
+
+      <Card title="Tax Settings" right={
+        <button className="ledger-linkbtn" onClick={() => setShowTaxSettings((s) => !s)}>
+          {showTaxSettings ? "Hide" : "Edit rates & thresholds"}
+        </button>
+      }>
+        {showTaxSettings && <TaxSettingsGrid tax={state.tax} update={update} />}
+        {!showTaxSettings && <p className="ledger-hint">2026-27 defaults are applied. Open this to adjust for future tax changes.</p>}
+      </Card>
+    </div>
+  );
+}
+
+function TaxSettingsGrid({ tax, update }) {
+  const fields = [
+    ["Tax-free threshold", "t1", "$"], ["Bracket 2 upper", "t2", "$"], ["Bracket 2 rate %", "r2", "%"],
+    ["Bracket 3 upper", "t3", "$"], ["Bracket 3 rate %", "r3", "%"], ["Bracket 4 upper", "t4", "$"],
+    ["Bracket 4 rate %", "r4", "%"], ["Top rate %", "r5", "%"],
+    ["Medicare rate %", "medRate", "%"], ["Medicare - no levy below", "medLow", "$"], ["Medicare - full levy above", "medUp", "$"],
+    ["LITO max", "litoMax", "$"], ["LITO taper 1 start", "litoT1", "$"], ["LITO taper 1 rate %", "litoR1", "%"],
+    ["LITO taper 2 start", "litoT2", "$"], ["LITO taper 2 rate %", "litoR2", "%"],
+    ["Concessional cap", "concCap", "$"],
+    ["MLS Tier 1 threshold", "mlsT1", "$"], ["MLS Tier 1 rate %", "mlsR1", "%"],
+    ["MLS Tier 2 threshold", "mlsT2", "$"], ["MLS Tier 2 rate %", "mlsR2", "%"],
+    ["MLS Tier 3 threshold", "mlsT3", "$"], ["MLS Tier 3 rate %", "mlsR3", "%"],
+  ];
+  return (
+    <div className="ledger-formgrid">
+      {fields.map(([label, key, kind]) => (
+        <Field label={label} key={key}>
+          <NumInput value={kind === "%" ? tax[key] * 100 : tax[key]}
+            onChange={(v) => update(["tax", key], kind === "%" ? v / 100 : v)}
+            prefix={kind === "$" ? "$" : undefined} step={kind === "%" ? "0.01" : "1"} />
+        </Field>
+      ))}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------------- */
+/* Budget                                                                  */
+/* ---------------------------------------------------------------------- */
+
+const PIE_COLORS = ["#2F6F62", "#B8863B", "#1E2A32", "#A23B3B", "#6B8F71", "#C7A24A", "#4A6670", "#8A5A44", "#7D6B8A", "#5B7A99", "#9C7A3C", "#3F5449"];
+
+function BudgetTab({ state, update, budgetRows, totalWeeklyExpenses, totalMonthlyExpenses, taxCalc, monthlySurplus }) {
+  const setRow = (id, field, value) => update(["budget"], state.budget.map((b) => b.id === id ? { ...b, [field]: value } : b));
+  const addRow = () => update(["budget"], [...state.budget, { id: "b" + Date.now(), name: "New category", amount: 0, freq: "Monthly" }]);
+  const removeRow = (id) => update(["budget"], state.budget.filter((b) => b.id !== id));
+  const pieData = budgetRows.filter((b) => b.monthly > 0).map((b) => ({ name: b.name, value: Math.round(b.monthly) }));
+
+  return (
+    <div>
+      <Card title="Monthly Budget" right={<button className="ledger-linkbtn" onClick={addRow}>+ Add category</button>}>
+        <table className="ledger-table">
+          <thead><tr><th>Category</th><th>Amount</th><th>Frequency</th><th>Weekly</th><th>Monthly</th><th></th></tr></thead>
+          <tbody>
+            {budgetRows.map((b) => (
+              <tr key={b.id}>
+                <td><input className="ledger-input ledger-input-text" value={b.name} onChange={(e) => setRow(b.id, "name", e.target.value)} /></td>
+                <td><NumInput value={b.amount} onChange={(v) => setRow(b.id, "amount", v)} prefix="$" /></td>
+                <td><Select value={b.freq} onChange={(v) => setRow(b.id, "freq", v)} options={["Weekly", "Monthly", "Quarterly", "Yearly"]} /></td>
+                <td className="ledger-mono">{money(b.weekly)}</td>
+                <td className="ledger-mono">{money(b.monthly)}</td>
+                <td><button className="ledger-iconbtn" onClick={() => removeRow(b.id)}>✕</button></td>
+              </tr>
+            ))}
+            <tr className="ledger-table-total">
+              <td>Total</td><td></td><td></td>
+              <td className="ledger-mono">{money(totalWeeklyExpenses)}</td>
+              <td className="ledger-mono">{money(totalMonthlyExpenses)}</td><td></td>
+            </tr>
+          </tbody>
+        </table>
+      </Card>
+
+      <Card title="Surplus">
+        <div className="ledger-formgrid">
+          <div className="ledger-readout"><span>Monthly take-home</span><b>{money(taxCalc.monthlyTakeHome)}</b></div>
+          <div className="ledger-readout"><span>Monthly expenses</span><b>{money(totalMonthlyExpenses)}</b></div>
+          <div className="ledger-readout"><span>Surplus</span><b>{money(monthlySurplus)}</b></div>
+        </div>
+        <p style={{ marginTop: "0.5rem" }}>{monthlySurplus >= 0 ? <Stamp tone="teal">On track</Stamp> : <Stamp tone="red">Overspending</Stamp>}</p>
+      </Card>
+
+      {pieData.length > 0 && (
+        <Card title="Where it goes"><SimplePieChart data={pieData} colors={PIE_COLORS} /></Card>
+      )}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------------- */
+/* Growth (Investment / Super)                                             */
+/* ---------------------------------------------------------------------- */
+
+function GrowthTab({ title, g, growth, update, color }) {
+  return (
+    <div>
+      <Card title={`${title} Inputs`}>
+        <div className="ledger-formgrid">
+          <Field label="Current amount"><NumInput value={g.current} onChange={(v) => update("current", v)} prefix="$" /></Field>
+          <Field label="Weekly contribution"><NumInput value={g.weekly} onChange={(v) => update("weekly", v)} prefix="$" /></Field>
+          <Field label="Expected annual growth (%)"><NumInput value={g.rate} onChange={(v) => update("rate", v)} step="0.1" /></Field>
+          <Field label="Start date"><input type="date" className="ledger-input" value={g.startDate} onChange={(e) => update("startDate", e.target.value)} /></Field>
+          <Field label="End date"><input type="date" className="ledger-input" value={g.endDate} onChange={(e) => update("endDate", e.target.value)} /></Field>
+          <Field label="Target balance"><NumInput value={g.target} onChange={(v) => update("target", v)} prefix="$" /></Field>
+        </div>
+      </Card>
+
+      <Card title="Projection">
+        <div className="ledger-formgrid">
+          <div className="ledger-readout"><span>Projected final value</span><b>{money(growth.finalValue)}</b></div>
+          <div className="ledger-readout"><span>Target</span><b>{money(g.target)}</b></div>
+          <div className="ledger-readout"><span>Status</span><b>{growth.onTrack ? <Stamp tone="teal">On track</Stamp> : <Stamp tone="red">Behind</Stamp>}</b></div>
+          <div className="ledger-readout"><span>Required annual rate to hit target</span><b>{isFinite(growth.reqAnnualRate) ? pct(growth.reqAnnualRate, 2) : "—"}</b></div>
+          <div className="ledger-readout"><span>Or, required weekly contribution</span><b>{isFinite(growth.reqWeeklyContribution) ? money(growth.reqWeeklyContribution) : "—"}</b></div>
+        </div>
+      </Card>
+
+      <Card title="Growth Over Time">
+        <SimpleLineChart data={growth.rows} xKey="year" series={[
+          { key: "Balance", label: "Balance", color: color },
+          { key: "Target", label: "Target", color: "#A23B3B", dashed: true },
+        ]} />
+      </Card>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------------- */
+/* Net Worth                                                               */
+/* ---------------------------------------------------------------------- */
+
+function NetWorthTab({ state, update, totalAssets, totalLiabilities, netWorthValue }) {
+  const nw = state.netWorth;
+  const [newDate, setNewDate] = useState(todayStr());
+  const addHistoryPoint = () => update(["netWorth", "history"], [...nw.history, { date: newDate, value: netWorthValue }]);
+  const removeHistoryPoint = (idx) => update(["netWorth", "history"], nw.history.filter((_, i) => i !== idx));
+  const chartData = [...nw.history].sort((a, b) => a.date.localeCompare(b.date));
+
+  return (
+    <div>
+      <Card title="Assets">
+        <div className="ledger-formgrid">
+          <Field label="Cash & savings"><NumInput value={nw.cash} onChange={(v) => update(["netWorth", "cash"], v)} prefix="$" /></Field>
+          <div className="ledger-readout"><span>Investment portfolio</span><b>{money(state.investment.current)}</b></div>
+          <div className="ledger-readout"><span>Superannuation</span><b>{money(state.superAcct.current)}</b></div>
+          <Field label="Property value"><NumInput value={nw.property} onChange={(v) => update(["netWorth", "property"], v)} prefix="$" /></Field>
+          <Field label="Vehicles"><NumInput value={nw.vehicles} onChange={(v) => update(["netWorth", "vehicles"], v)} prefix="$" /></Field>
+          <Field label="Other assets"><NumInput value={nw.otherAssets} onChange={(v) => update(["netWorth", "otherAssets"], v)} prefix="$" /></Field>
+        </div>
+        <div className="ledger-readout ledger-readout-total"><span>Total assets</span><b>{money(totalAssets)}</b></div>
+      </Card>
+
+      <Card title="Liabilities">
+        <div className="ledger-formgrid">
+          <Field label="Mortgage"><NumInput value={nw.mortgage} onChange={(v) => update(["netWorth", "mortgage"], v)} prefix="$" /></Field>
+          <Field label="Car loan"><NumInput value={nw.carLoan} onChange={(v) => update(["netWorth", "carLoan"], v)} prefix="$" /></Field>
+          <Field label="Credit card debt"><NumInput value={nw.ccDebt} onChange={(v) => update(["netWorth", "ccDebt"], v)} prefix="$" /></Field>
+          <Field label="Personal loans"><NumInput value={nw.personalLoan} onChange={(v) => update(["netWorth", "personalLoan"], v)} prefix="$" /></Field>
+          <Field label="Other liabilities"><NumInput value={nw.otherLiab} onChange={(v) => update(["netWorth", "otherLiab"], v)} prefix="$" /></Field>
+        </div>
+        <div className="ledger-readout ledger-readout-total"><span>Total liabilities</span><b>{money(totalLiabilities)}</b></div>
+      </Card>
+
+      <Card title="Net Worth"><div className="ledger-bignum ledger-bignum-lg">{money(netWorthValue)}</div></Card>
+
+      <Card title="History" right={
+        <div className="ledger-inline-add">
+          <input type="date" className="ledger-input" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
+          <button className="ledger-linkbtn" onClick={addHistoryPoint}>+ Log today's figure</button>
+        </div>
+      }>
+        {chartData.length > 1 ? (
+          <SimpleLineChart data={chartData} xKey="date" series={[{ key: "value", label: "Net Worth", color: "#2F6F62" }]} />
+        ) : (
+          <p className="ledger-hint">Log your net worth periodically (monthly or quarterly) to build a trend line here.</p>
+        )}
+        {nw.history.length > 0 && (
+          <table className="ledger-table" style={{ marginTop: "1rem" }}>
+            <thead><tr><th>Date</th><th>Net Worth</th><th></th></tr></thead>
+            <tbody>
+              {nw.history.map((h, i) => (
+                <tr key={i}><td>{h.date}</td><td className="ledger-mono">{money(h.value)}</td>
+                  <td><button className="ledger-iconbtn" onClick={() => removeHistoryPoint(i)}>✕</button></td></tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------------- */
+/* Debt Payoff                                                             */
+/* ---------------------------------------------------------------------- */
+
+function DebtTab({ state, update, totalDebt, totalMinPayment, weightedRate, debtMonths, priorityOrder }) {
+  const setDebt = (id, field, value) => update(["debts"], state.debts.map((d) => d.id === id ? { ...d, [field]: value } : d));
+  const addDebt = () => update(["debts"], [...state.debts, { id: "d" + Date.now(), name: "New debt", balance: 0, rate: 0.1, minPayment: 0 }]);
+  const removeDebt = (id) => update(["debts"], state.debts.filter((d) => d.id !== id));
+
+  return (
+    <div>
+      <Card title="Strategy">
+        <div className="ledger-formgrid">
+          <Field label="Payoff strategy">
+            <Select value={state.debtStrategy} onChange={(v) => update(["debtStrategy"], v)} options={["avalanche", "snowball"]} />
+          </Field>
+          <Field label="Extra monthly payment"><NumInput value={state.extraPayment} onChange={(v) => update(["extraPayment"], v)} prefix="$" /></Field>
+        </div>
+        <p className="ledger-hint">Avalanche = highest interest first. Snowball = smallest balance first.</p>
+      </Card>
+
+      <Card title="Your Debts" right={<button className="ledger-linkbtn" onClick={addDebt}>+ Add debt</button>}>
+        <table className="ledger-table">
+          <thead><tr><th>Name</th><th>Balance</th><th>Rate %</th><th>Min payment</th><th>Priority</th><th></th></tr></thead>
+          <tbody>
+            {state.debts.map((d) => {
+              const priIdx = priorityOrder.findIndex((p) => p.id === d.id);
+              return (
+                <tr key={d.id}>
+                  <td><input className="ledger-input ledger-input-text" value={d.name} onChange={(e) => setDebt(d.id, "name", e.target.value)} /></td>
+                  <td><NumInput value={d.balance} onChange={(v) => setDebt(d.id, "balance", v)} prefix="$" /></td>
+                  <td><NumInput value={d.rate * 100} onChange={(v) => setDebt(d.id, "rate", v / 100)} step="0.1" /></td>
+                  <td><NumInput value={d.minPayment} onChange={(v) => setDebt(d.id, "minPayment", v)} prefix="$" /></td>
+                  <td className="ledger-mono">{priIdx >= 0 ? priIdx + 1 : "—"}</td>
+                  <td><button className="ledger-iconbtn" onClick={() => removeDebt(d.id)}>✕</button></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </Card>
+
+      <Card title="Payoff Estimate">
+        <div className="ledger-formgrid">
+          <div className="ledger-readout"><span>Total debt</span><b>{money(totalDebt)}</b></div>
+          <div className="ledger-readout"><span>Total minimum payments</span><b>{money(totalMinPayment)}</b></div>
+          <div className="ledger-readout"><span>Weighted average rate</span><b>{pct(weightedRate, 2)}</b></div>
+          <div className="ledger-readout"><span>Total monthly payment</span><b>{money(totalMinPayment + state.extraPayment)}</b></div>
+        </div>
+        <div className="ledger-bignum ledger-bignum-lg" style={{ marginTop: "0.75rem" }}>
+          {debtMonths ? `${debtMonths} months` : "—"}<span>estimated to debt-free</span>
+        </div>
+        <p className="ledger-hint">Approximation using a weighted-average rate across all debts. Actual payoff is a little faster if you follow the priority order above.</p>
+      </Card>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------------- */
+/* Emergency Fund                                                         */
+/* ---------------------------------------------------------------------- */
+
+function EmergencyTab({ state, update, totalMonthlyExpenses, efTarget, efRemaining, efProgress, efMonthsToGoal }) {
+  const ef = state.emergencyFund;
+  const barWidth = Math.round(efProgress * 100);
+  return (
+    <div>
+      <Card title="Emergency Fund">
+        <div className="ledger-formgrid">
+          <div className="ledger-readout"><span>Monthly essential expenses</span><b>{money(totalMonthlyExpenses)}</b></div>
+          <Field label="Months of cover target"><NumInput value={ef.monthsTarget} onChange={(v) => update(["emergencyFund", "monthsTarget"], v)} min={1} /></Field>
+          <Field label="Current fund balance"><NumInput value={ef.currentBalance} onChange={(v) => update(["emergencyFund", "currentBalance"], v)} prefix="$" /></Field>
+          <Field label="Monthly contribution"><NumInput value={ef.monthlyContribution} onChange={(v) => update(["emergencyFund", "monthlyContribution"], v)} prefix="$" /></Field>
+        </div>
+        <div className="ledger-formgrid" style={{ marginTop: "0.75rem" }}>
+          <div className="ledger-readout"><span>Target amount</span><b>{money(efTarget)}</b></div>
+          <div className="ledger-readout"><span>Remaining to save</span><b>{money(efRemaining)}</b></div>
+          <div className="ledger-readout"><span>Months to reach goal</span><b>{efMonthsToGoal ?? "—"}</b></div>
+        </div>
+        <div className="ledger-progress"><div className="ledger-progress-bar" style={{ width: `${barWidth}%` }} /></div>
+        <p className="ledger-subline">{barWidth}% funded</p>
+        <p style={{ marginTop: "0.5rem" }}>{efRemaining <= 0 ? <Stamp tone="teal">Fully funded</Stamp> : <Stamp tone="brass">Building</Stamp>}</p>
+      </Card>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<FinanceApp />);
+</script>
+
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("service-worker.js").catch((err) => {
+        console.warn("Service worker registration failed:", err);
+      });
+    });
+  }
+</script>
+</body>
+</html>
